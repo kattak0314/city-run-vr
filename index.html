@@ -74,6 +74,14 @@
   .howto{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:14px;font-size:11.5px;color:var(--ink-dim);line-height:1.6;}
   .howto b{color:#d7ddee;font-weight:600;}
 
+  /* time-of-day / weather chips (start card + settings) */
+  .env-block{margin-top:14px;}
+  .env-row{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap;}
+  .env-lab{font-size:11px;letter-spacing:.18em;color:var(--ink-dim);font-weight:700;min-width:52px;}
+  .env-chip{flex:1 1 auto;min-height:42px;border-radius:10px;border:1px solid var(--line);background:#101828;color:var(--ink-dim);cursor:pointer;font-size:13.5px;font-weight:700;padding:7px 8px;white-space:nowrap;}
+  .env-chip:active{transform:scale(.97);}
+  .env-chip[aria-pressed="true"]{border-color:var(--accent);color:var(--ink);background:rgba(255,180,84,.14);box-shadow:inset 0 0 0 1px var(--accent);}
+
   .btn-settings{width:100%;margin-top:10px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:#101828;color:var(--ink);cursor:pointer;font-size:14px;font-weight:700;padding:9px 12px;}
   .btn-settings small{display:block;font-size:11px;font-weight:500;color:var(--ink-dim);margin-top:2px;line-height:1.5;}
   .btn-settings:active{transform:scale(.98);}
@@ -164,7 +172,8 @@
       <button class="icon-btn home-btn vr-hud-btn" id="hudVrBtn" aria-label="VRで入る（画面モードからそのままVRへ）" title="VRで入る">🥽 VRで入る</button>
       <button class="icon-btn home-btn finish-btn" id="finishBtn" aria-label="終了して記録を保存" title="終了して記録を保存">■ 終了・記録</button>
       <button class="icon-btn home-btn" id="homeBtn" aria-label="スタートに戻る" title="スタートに戻る">⌂ スタートに戻る</button>
-      <button class="icon-btn" id="settingsBtn" aria-label="設定（身長）" title="設定（身長）">⚙</button>
+      <button class="icon-btn home-btn" id="envBtn" aria-label="時間帯と天気を切り替える" title="時間帯と天気">🌇 夕方・晴れ</button>
+      <button class="icon-btn" id="settingsBtn" aria-label="設定（身長・時間帯・天気）" title="設定">⚙</button>
       <button class="icon-btn" id="soundBtn" aria-pressed="true" aria-label="サウンドのオン・オフ" title="サウンド">♪</button>
       <button class="icon-btn" id="pauseBtn" aria-label="一時停止" title="一時停止">❚❚</button>
     </div>
@@ -195,13 +204,26 @@
 <div id="startCard">
   <div class="card">
     <p class="kicker">QUEST 3 / WEBXR RUNNING</p>
-    <h1>City Run <span class="en">VR</span><br>夕方の街を、ただ走る。</h1>
-    <p class="lead">ゴールも敵もありません。夕暮れのブティック街——色とりどりの日よけ（オーニング）、植栽プランター、カフェのテラス席、温かい光のショーウィンドウが並ぶおしゃれな大通りを、好きなペースで走り抜けるだけのランニングです。<b style="color:var(--accent)">歩道も車道も、どちらも走れます。</b>◀▶で端まで寄れば歩道に上がり、お店の前を抜けられます。信号も車も、景色の一部として流れていきます。</p>
+    <h1>City Run <span class="en">VR</span><br><span id="envHeadline">夕方の街を、ただ走る。</span></h1>
+    <p class="lead">ゴールも敵もありません。ブティック街——色とりどりの日よけ（オーニング）、植栽プランター、カフェのテラス席、ショーウィンドウが並ぶおしゃれな大通りを、好きなペースで走り抜けるだけのランニングです。<b style="color:var(--accent)">時間帯（朝／昼間／夕方／夜）と天気（晴れ／雨／雪）はいつでも切り替えられます。</b><b style="color:var(--accent)">歩道も車道も、どちらも走れます。</b>◀▶で端まで寄れば歩道に上がり、お店の前を抜けられます。信号も車も、景色の一部として流れていきます。</p>
     <p class="note"><b style="color:var(--accent)">勝手には走りません。</b>あなたの手と頭の動きから「今走ろうとしている」動きを予測して進みます。腕を振る、その場で足踏みして頭が上下する——その動きが大きいほど速くなり、ピタッと止まればアバターも止まります。<b style="color:var(--accent)">下を向いて足元を見ただけでは進みません</b>（頭の動きは、足踏みのような上下の繰り返しだけを数えます）。</p>
     <p class="note">Quest 3ではブラウザからそのままVRに入れます（インストール不要）。PC・スマホの画面モードでは、マウスを小刻みに動かす／◀▶を交互にタップ／STEPボタンを連打する動きが「足踏み」として検知されます。</p>
     <div class="mode-row" role="group" aria-label="モード選択">
       <button class="mode-btn" id="modeQuest" aria-pressed="false"><span class="tag">STANDALONE</span><br>Quest 3 単体モード<small>建物・描画距離・影を抑えた軽量設定。単体でも快適に走れます。</small></button>
       <button class="mode-btn" id="modePC" aria-pressed="false"><span class="tag">HIGH QUALITY</span><br>PCモード<small>描画距離・影・反射に加え、画面モードではブルーム＋色調整の高画質描画。PCVR（Quest Link等）にも対応。</small></button>
+    </div>
+    <div class="env-block" role="group" aria-label="時間帯と天気">
+      <div class="env-row"><span class="env-lab">時間帯</span>
+        <button class="env-chip" data-env-time="morning" aria-pressed="false">🌅 朝</button>
+        <button class="env-chip" data-env-time="day" aria-pressed="false">☀️ 昼間</button>
+        <button class="env-chip" data-env-time="evening" aria-pressed="true">🌇 夕方</button>
+        <button class="env-chip" data-env-time="night" aria-pressed="false">🌙 夜</button>
+      </div>
+      <div class="env-row"><span class="env-lab">天気</span>
+        <button class="env-chip" data-env-weather="clear" aria-pressed="true">☀️ 晴れ</button>
+        <button class="env-chip" data-env-weather="rain" aria-pressed="false">🌧️ 雨</button>
+        <button class="env-chip" data-env-weather="snow" aria-pressed="false">❄️ 雪</button>
+      </div>
     </div>
     <button class="btn-settings" id="openSettingsBtn">⚙ 身長を設定（現在 <span id="heightNow">170</span> cm）<small>身長に合わせて目の高さ・歩幅・足の振り・ペース感が変わり、距離と速度が実感に近づきます</small></button>
     <div class="history-box" id="historyBox">
@@ -224,6 +246,7 @@
       <span><b>視点（画面）</b> ドラッグ</span>
       <span><b>足元</b> 下を向くと、自分の体（胸・腕・足）が見えます。体は足元に固定されるので、頭を動かしても体は滑りません。VRでは腕が実際のコントローラーの動きに付いてきます</span>
       <span><b>戻る</b> 右上の「⌂ スタートに戻る」ボタン（20 m以上走っていれば記録も保存されます）/ VRでは左コントローラーのXボタン（またはYボタン）でメニューを開き、スティックで選択、トリガーで決定</span>
+      <span><b>時間帯・天気</b> スタート画面のボタン／走行中は右上の時間帯ボタン（設定）／VRメニューの「時間帯」「天気」で切り替え。選んだ組み合わせは次回もそのまま残ります</span>
     </div>
   </div>
 </div>
@@ -231,7 +254,21 @@
 <!-- Settings panel -->
 <div id="settingsPanel" class="hidden" role="dialog" aria-label="設定">
   <div class="set-card">
-    <h2>設定 — 身長に合わせる</h2>
+    <h2>設定 — 時間帯・天気と身長</h2>
+    <div class="env-block" style="margin-top:6px" role="group" aria-label="時間帯と天気">
+      <div class="env-row"><span class="env-lab">時間帯</span>
+        <button class="env-chip" data-env-time="morning" aria-pressed="false">🌅 朝</button>
+        <button class="env-chip" data-env-time="day" aria-pressed="false">☀️ 昼間</button>
+        <button class="env-chip" data-env-time="evening" aria-pressed="true">🌇 夕方</button>
+        <button class="env-chip" data-env-time="night" aria-pressed="false">🌙 夜</button>
+      </div>
+      <div class="env-row"><span class="env-lab">天気</span>
+        <button class="env-chip" data-env-weather="clear" aria-pressed="true">☀️ 晴れ</button>
+        <button class="env-chip" data-env-weather="rain" aria-pressed="false">🌧️ 雨</button>
+        <button class="env-chip" data-env-weather="snow" aria-pressed="false">❄️ 雪</button>
+      </div>
+    </div>
+    <p style="margin-top:14px">朝・昼間は街灯や店の明かりが消えて青空に、夜は星空と月明かりに変わります。雨は路面が濡れて反射が強くなり、雪は路面や歩道、屋根に積もります。</p>
     <p>街の建物・道路・車はすべて実寸（メートル）で作ってあります。あなたの身長を入れると、目の高さ、歩幅、足の振りの速さ、足音の間隔が体格に合い、表示される距離と速度が「実際に走っている感覚」に近づきます。</p>
     <div class="set-row">
       <label for="heightRange">身長 <b><span id="heightVal">170</span></b></label>
@@ -302,6 +339,24 @@ var S = {
   minWinT:0, minWinSum:0, minWinN:0, zoneToasted:false
 };
 var JOG = 4.6, DASH = 7.6, WALK_MIN = 2.6;
+
+/* ============ time of day + weather ============
+   The street can be run in the morning, daytime, evening (the
+   original look) or at night, in clear weather, rain or snow.
+   ENV holds the current choice; applyEnv() (defined with the
+   scene below) re-lights the whole city from the presets. The
+   choice is kept on this device, like the run history. */
+var ENV = { time:'evening', weather:'clear' };
+var ENV_KEY = 'cityRunVR_env_v1';
+try{
+  var _env = window.localStorage ? window.localStorage.getItem(ENV_KEY) : null;
+  if(_env){
+    var _ep = JSON.parse(_env);
+    if(_ep && ['morning','day','evening','night'].indexOf(_ep.time) >= 0) ENV.time = _ep.time;
+    if(_ep && ['clear','rain','snow'].indexOf(_ep.weather) >= 0) ENV.weather = _ep.weather;
+  }
+}catch(e){}
+var curShopLevel = 0.5;   /* storefront glow for buildings built from now on */
 
 /* ============ motion prediction (no auto-run) ============
    The runner NEVER moves on its own. Forward speed is predicted
@@ -721,12 +776,12 @@ headLamp.position.set(0, 2.4, -2);
 rig.add(headLamp);
 
 /* ============ sky: gradient dome + sunset glow + moon ============ */
-function makeSkyTexture(){
+function makeSkyTexture(stops){
+  stops = stops || ['#0d1533','#26336b','#5a4a86','#c65f3d','#ff9a4d','#ffc37a'];
   var c=document.createElement('canvas'); c.width=64; c.height=512;
   var g=c.getContext('2d'); var gr=g.createLinearGradient(0,0,0,512);
-  gr.addColorStop(0.00,'#0d1533'); gr.addColorStop(0.42,'#26336b');
-  gr.addColorStop(0.66,'#5a4a86'); gr.addColorStop(0.80,'#c65f3d');
-  gr.addColorStop(0.90,'#ff9a4d'); gr.addColorStop(1.00,'#ffc37a');
+  var at=[0.00,0.42,0.66,0.80,0.90,1.00];
+  for(var i=0;i<6;i++) gr.addColorStop(at[i], stops[i]);
   g.fillStyle=gr; g.fillRect(0,0,64,512);
   var t=new THREE.CanvasTexture(c); return t;
 }
@@ -749,6 +804,7 @@ sunSprite.position.set(-120, 34, -330); scene.add(sunSprite);
 var moonSprite = glowSprite('rgba(235,242,255,.95)','rgba(160,190,255,.35)', 26);
 moonSprite.position.set(150, 120, -300); scene.add(moonSprite);
 /* stars */
+var starPoints = null;
 (function(){
   var n=420, pos=new Float32Array(n*3);
   for(var i=0;i<n;i++){
@@ -760,8 +816,8 @@ moonSprite.position.set(150, 120, -300); scene.add(moonSprite);
   var g=c.getContext('2d'); var gr=g.createRadialGradient(16,16,0,16,16,16);
   gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(1,'rgba(255,255,255,0)');
   g.fillStyle=gr; g.fillRect(0,0,32,32);
-  var stars=new THREE.Points(geo, new THREE.PointsMaterial({size:2.6, map:new THREE.CanvasTexture(c), transparent:true, depthWrite:false, fog:false, opacity:.8}));
-  scene.add(stars);
+  starPoints=new THREE.Points(geo, new THREE.PointsMaterial({size:2.6, map:new THREE.CanvasTexture(c), transparent:true, depthWrite:false, fog:false, opacity:.8}));
+  scene.add(starPoints);
 })();
 
 /* ============ textures ============ */
@@ -871,7 +927,10 @@ var SEG = 24;                 // segment length (m)
 var ROAD_W = 15, WALK_W = 4.5;
 var roadMat = new THREE.MeshStandardMaterial({map:roadTex, roughness:.36, metalness:.28});
 /* wet patches: near-mirror ellipses that catch the sky/shop reflections */
-var puddleMat = new THREE.MeshStandardMaterial({color:0x11161f, roughness:.06, metalness:.55});
+var puddleMat = new THREE.MeshStandardMaterial({color:0x11161f, roughness:.06, metalness:.55, transparent:true, opacity:.6});
+/* settled snow: a pale layer over road / pavement / roofs, shown only in snow */
+var snowMat = new THREE.MeshStandardMaterial({color:0xe9eef6, roughness:.92, metalness:0, transparent:true, opacity:.9});
+var snowCapMat = new THREE.MeshStandardMaterial({color:0xeef2f9, roughness:.95, metalness:0});
 var walkMat = new THREE.MeshStandardMaterial({map:walkTex, roughness:.85});
 var curbMat = new THREE.MeshStandardMaterial({color:0x6b6252, roughness:.9});
 var awningMats = [0xb8503f, 0x2e6f6a, 0xc9a24d, 0x44557e, 0x7a4a63].map(function(col){
@@ -1274,6 +1333,11 @@ function makeBuilding(side, z){
   grp.add(m);
   var roof = new THREE.Mesh(buildingGeo, roofMat);
   roof.scale.set(w*0.96, 0.5, d*0.96); roof.position.y = h; grp.add(roof);
+  /* snow settled on the roof (visible only while it snows) */
+  var snowCap = new THREE.Mesh(buildingGeo, snowCapMat);
+  snowCap.scale.set(w*0.98, 0.16, d*0.98); snowCap.position.y = h + 0.5;
+  snowCap.userData.snow = true; snowCap.visible = (ENV.weather === 'snow');
+  grp.add(snowCap);
   /* rooftop box / water tank sometimes */
   if(Math.random()<0.4){
     var box = new THREE.Mesh(buildingGeo, roofMat);
@@ -1284,7 +1348,8 @@ function makeBuilding(side, z){
   var faceZ = side<0 ? 1 : -1;   /* building local direction toward the road */
   if(Math.random()<0.8){
     var shop = new THREE.Mesh(new THREE.BoxGeometry(w*0.9, 2.6, 0.3),
-      new THREE.MeshStandardMaterial({color:0x0d0f16, emissive:pick(signColors), emissiveIntensity:.5, roughness:.22, metalness:.35}));
+      new THREE.MeshStandardMaterial({color:0x0d0f16, emissive:pick(signColors), emissiveIntensity:curShopLevel, roughness:.22, metalness:.35}));
+    shop.userData.isShop = true;   /* applyEnv re-lights every storefront at once */
     /* building local +z faces the road on the left side, -z on the right */
     shop.position.set(0, 1.3, faceZ*(d/2+0.06));
     grp.add(shop);
@@ -1362,6 +1427,10 @@ function makeCar(laneX, speedMul, dir){
   var paint = pick(carPaints);
   var body = new THREE.Mesh(carBodyGeo, paint); body.castShadow=true; grp.add(body);
   var top = new THREE.Mesh(carTopGeo, carGlassMat); grp.add(top);
+  var carSnow = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.07, 2.24), snowCapMat);
+  carSnow.position.set(0, 1.30, -0.15);
+  carSnow.userData.snow = true; carSnow.visible = (ENV.weather === 'snow');
+  grp.add(carSnow);
   var hl = new THREE.Mesh(new THREE.BoxGeometry(1.5,0.14,0.06), headMat); hl.position.set(0,0.58,-2.16); grp.add(hl);
   var tl = new THREE.Mesh(new THREE.BoxGeometry(1.5,0.12,0.06), tailMat); tl.position.set(0,0.62, 2.16); grp.add(tl);
   [[-0.82,-1.45],[0.82,-1.45],[-0.82,1.45],[0.82,1.45]].forEach(function(p){
@@ -1389,8 +1458,14 @@ function makeSegment(z, idx){
     pud.rotation.x = -Math.PI/2;
     pud.scale.set(1, rand(1.4, 2.4), 1);
     pud.position.set(rand(-ROAD_W/2+1.6, ROAD_W/2-1.6), 0.015, rand(-SEG/2+3, SEG/2-3));
+    pud.userData.puddle = true; pud.visible = (ENV.weather !== 'snow');
     grp.add(pud);
   }
+  /* settled snow over the roadway (lane markings ghost through it) */
+  var snowRoad = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, SEG), snowMat);
+  snowRoad.rotation.x = -Math.PI/2; snowRoad.position.y = 0.022; snowRoad.receiveShadow = true;
+  snowRoad.userData.snow = true; snowRoad.visible = (ENV.weather === 'snow');
+  grp.add(snowRoad);
   /* tactile paving, manholes and gratings (one merged mesh) */
   grp.add(makeGroundDetails(idx));
   /* vending machines against the facades: one every few segments,
@@ -1411,6 +1486,11 @@ function makeSegment(z, idx){
   [-1,1].forEach(function(side){
     var walk = new THREE.Mesh(new THREE.BoxGeometry(WALK_W, 0.18, SEG), walkMat);
     walk.position.set(side*(ROAD_W/2 + WALK_W/2), 0.09, 0); walk.receiveShadow=true; grp.add(walk);
+    /* snow settled on the pavement, a touch thicker than on the road */
+    var snowWalk = new THREE.Mesh(new THREE.BoxGeometry(WALK_W, 0.05, SEG), snowCapMat);
+    snowWalk.position.set(side*(ROAD_W/2 + WALK_W/2), 0.205, 0); snowWalk.receiveShadow=true;
+    snowWalk.userData.snow = true; snowWalk.visible = (ENV.weather === 'snow');
+    grp.add(snowWalk);
     var curb = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, SEG), curbMat);
     curb.position.set(side*(ROAD_W/2 + 0.15), 0.1, 0); grp.add(curb);
     var glow = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.025, SEG), curbGlowMat);
@@ -1485,10 +1565,13 @@ buildSegments();
 
 /* distant skyline silhouettes (static ring far ahead, recycled with fog) */
 var skyline = new THREE.Group();
+var skylineMats = [];
 for(var k=0;k<26;k++){
   var bh = rand(30,95), bw = rand(10,22);
   var skyTex = pick(facadeTex);
-  var bm = new THREE.Mesh(buildingGeo, new THREE.MeshStandardMaterial({map:skyTex, emissive:0xffffff, emissiveMap:skyTex, emissiveIntensity:.35, roughness:1, color:0x666f8f}));
+  var skyMat = new THREE.MeshStandardMaterial({map:skyTex, emissive:0xffffff, emissiveMap:skyTex, emissiveIntensity:.35, roughness:1, color:0x666f8f});
+  skylineMats.push(skyMat);
+  var bm = new THREE.Mesh(buildingGeo, skyMat);
   bm.scale.set(bw, bh, bw);
   var ang = (k/26)*Math.PI - Math.PI/2;
   bm.position.set(Math.sin(ang)*rand(120,165), 0, -Math.abs(Math.cos(ang))*170 - 30);
@@ -1508,6 +1591,280 @@ for(var ci=0; ci<9; ci++){
   car.position.z = rand(-195, -30);   // never spawn on top of the runner
   scene.add(car); cars.push(car);
 }
+
+/* ============ time of day + weather: presets & applyEnv ============
+   One preset per time of day re-lights everything that made the
+   street read as "evening": sky gradient, sun/moon position and
+   colour, hemisphere/fill light, fog, how strongly the street
+   lamps, signs, shopfronts and lit windows glow, stars, and the
+   facade tint. Weather then modifies that base: rain greys the
+   sky, brings the fog in, turns the lamps on and makes the road
+   mirror-wet; snow brightens and desaturates the light, lays the
+   settled-snow layers over road/pavement/roofs/cars and whitens
+   the trees. Precipitation is a single Points cloud per kind,
+   recycled in a box around the runner — counts are modest on
+   Quest standalone and richer on PC. */
+var TIME_ORDER = ['morning','day','evening','night'];
+var WEATHER_ORDER = ['clear','rain','snow'];
+var TIME_LABEL = {morning:'朝', day:'昼間', evening:'夕方', night:'夜'};
+var TIME_ICON = {morning:'🌅', day:'☀️', evening:'🌇', night:'🌙'};
+var WEATHER_LABEL = {clear:'晴れ', rain:'雨', snow:'雪'};
+var WEATHER_ICON = {clear:'☀️', rain:'🌧️', snow:'❄️'};
+var TIME_PRESETS = {
+  morning: {
+    sky:['#6ea8dd','#9cc4ec','#cfdff0','#f2ddba','#ffcf9c','#ffe6c2'],
+    fog:0xc9d6e4, fogF:0.92, bg:0xa9c6e4,
+    hemiSky:0xbdd7f2, hemiGround:0x6b6255, hemiInt:0.78,
+    sunCol:0xffe2b0, sunInt:1.30, sunPos:[52,30,-58],
+    fillCol:0x9db8dd, fillInt:0.30,
+    sunSpritePos:[150,52,-320], sunSpriteScale:115, sunSpriteOp:0.9, sunSpriteCol:0xffe9c4,
+    moonOp:0.18, moonScale:20, stars:0,
+    lamp:0.12, facadeCol:0xaeb8cc, facadeEm:0.16, skylineEm:0.10, signEm:0.35, shop:0.16,
+    headLamp:0.10, exposure:0.03, envF:0.7, bloom:0.30,
+    roof:0x3a4152, leaf:0x3d6b4a, headline:'朝の街を、ただ走る。', ribbon:'MORNING'
+  },
+  day: {
+    sky:['#2b78c8','#57a3e6','#8fc3f0','#c2e0f6','#e0effa','#f0f7fc'],
+    fog:0xbcd6ea, fogF:1.18, bg:0x8fc0ea,
+    hemiSky:0xcfe6ff, hemiGround:0x8a8272, hemiInt:0.98,
+    sunCol:0xfff3e0, sunInt:1.55, sunPos:[34,85,-34],
+    fillCol:0xbcd4f2, fillInt:0.45,
+    sunSpritePos:[90,190,-300], sunSpriteScale:95, sunSpriteOp:0.95, sunSpriteCol:0xffffff,
+    moonOp:0, moonScale:20, stars:0,
+    lamp:0, facadeCol:0xc3cad8, facadeEm:0.06, skylineEm:0.04, signEm:0.18, shop:0.08,
+    headLamp:0, exposure:0.04, envF:0.55, bloom:0.16,
+    roof:0x565e70, leaf:0x478257, headline:'昼の街を、ただ走る。', ribbon:'DAYTIME'
+  },
+  evening: {
+    sky:['#0d1533','#26336b','#5a4a86','#c65f3d','#ff9a4d','#ffc37a'],
+    fog:0x4a4460, fogF:1.0, bg:0x1b2547,
+    hemiSky:0x7286bd, hemiGround:0x2a2118, hemiInt:0.50,
+    sunCol:0xffa04d, sunInt:1.15, sunPos:[-38,26,-60],
+    fillCol:0x5f74b8, fillInt:0.35,
+    sunSpritePos:[-120,34,-330], sunSpriteScale:150, sunSpriteOp:1, sunSpriteCol:0xffffff,
+    moonOp:0.55, moonScale:26, stars:0.8,
+    lamp:1, facadeCol:0x878ea6, facadeEm:0.80, skylineEm:0.35, signEm:1.15, shop:0.50,
+    headLamp:0.55, exposure:0, envF:1, bloom:0.50,
+    roof:0x1c2133, leaf:0x274435, headline:'夕方の街を、ただ走る。', ribbon:'EVENING'
+  },
+  night: {
+    sky:['#02040e','#060d22','#0d1836','#16264c','#22325c','#2e3d68'],
+    fog:0x0c1426, fogF:0.82, bg:0x060b1a,
+    hemiSky:0x33477a, hemiGround:0x141210, hemiInt:0.44,
+    sunCol:0x8fb0e8, sunInt:0.38, sunPos:[42,72,-52],
+    fillCol:0x2c3f6e, fillInt:0.22,
+    sunSpritePos:[-120,-80,-330], sunSpriteScale:150, sunSpriteOp:0, sunSpriteCol:0xffffff,
+    moonOp:1, moonScale:36, stars:1,
+    lamp:1.3, facadeCol:0x5d6784, facadeEm:0.58, skylineEm:0.40, signEm:1.55, shop:0.78,
+    headLamp:0.85, exposure:-0.02, envF:0.8, bloom:0.65,
+    roof:0x141926, leaf:0x1c3328, headline:'夜の街を、ただ走る。', ribbon:'NIGHT'
+  }
+};
+var skyTexCache = {};
+function skyTextureFor(time){
+  if(!skyTexCache[time]) skyTexCache[time] = makeSkyTexture(TIME_PRESETS[time].sky);
+  return skyTexCache[time];
+}
+var curSunPos = [-38, 26, -60];   /* read by the animate loop (shadow follows) */
+
+/* --- precipitation: one recycled Points cloud per kind --- */
+function precipTexture(kind){
+  var c = document.createElement('canvas');
+  if(kind === 'rain'){
+    c.width = 16; c.height = 64;
+    var g = c.getContext('2d');
+    var gr = g.createLinearGradient(0, 0, 10, 64);
+    gr.addColorStop(0, 'rgba(190,215,255,0)');
+    gr.addColorStop(0.5, 'rgba(200,225,255,.85)');
+    gr.addColorStop(1, 'rgba(190,215,255,0)');
+    g.strokeStyle = gr; g.lineWidth = 2.4; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(11, 3); g.lineTo(5, 61); g.stroke();   /* slanted streak */
+  } else {
+    c.width = c.height = 32;
+    var g2 = c.getContext('2d');
+    var gr2 = g2.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gr2.addColorStop(0, 'rgba(255,255,255,1)');
+    gr2.addColorStop(0.55, 'rgba(245,248,255,.75)');
+    gr2.addColorStop(1, 'rgba(245,248,255,0)');
+    g2.fillStyle = gr2; g2.fillRect(0, 0, 32, 32);
+  }
+  return new THREE.CanvasTexture(c);
+}
+var PRECIP_BOX = { x:17, y:19, zNear:9, zFar:-48 };
+function makePrecip(kind, maxCount, size, opacity){
+  var pos = new Float32Array(maxCount*3);
+  var seed = new Float32Array(maxCount);
+  for(var i = 0; i < maxCount; i++){
+    pos[i*3]   = (Math.random()*2-1) * PRECIP_BOX.x;
+    pos[i*3+1] = Math.random() * PRECIP_BOX.y;
+    pos[i*3+2] = PRECIP_BOX.zFar + Math.random() * (PRECIP_BOX.zNear - PRECIP_BOX.zFar);
+    seed[i] = Math.random() * Math.PI * 2;
+  }
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  var mat = new THREE.PointsMaterial({ size:size, map:precipTexture(kind), transparent:true,
+    opacity:opacity, depthWrite:false, sizeAttenuation:true });
+  var pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  pts.visible = false;
+  pts.renderOrder = 5;
+  scene.add(pts);
+  return { kind:kind, pts:pts, pos:pos, seed:seed, max:maxCount, active:0 };
+}
+var rainSys = makePrecip('rain', 2600, 0.62, 0.5);
+var snowSys = makePrecip('snow', 1800, 0.15, 0.92);
+function precipCount(kind){
+  if(S_mode === 'quest') return kind === 'rain' ? 900 : 650;
+  return kind === 'rain' ? 2600 : 1800;
+}
+function updatePrecip(dt, worldDz, tSec){
+  var sys = ENV.weather === 'rain' ? rainSys : (ENV.weather === 'snow' ? snowSys : null);
+  if(!sys || !sys.pts.visible) return;
+  sys.pts.position.x = S.x;
+  var pos = sys.pos, n = sys.active;
+  var fall = sys.kind === 'rain' ? 23 : 1.7;
+  for(var i = 0; i < n; i++){
+    var j = i*3;
+    pos[j+1] -= fall * dt * (0.75 + 0.25*Math.sin(sys.seed[i]));
+    pos[j+2] += worldDz;   /* the world streams past the runner */
+    if(sys.kind === 'rain'){
+      pos[j] += dt * 2.6;  /* wind slant, matching the streak texture */
+    } else {
+      pos[j] += Math.sin(tSec*1.4 + sys.seed[i]) * dt * 0.55;   /* drifting sway */
+    }
+    if(pos[j+1] < 0){ pos[j+1] += PRECIP_BOX.y; pos[j] = (Math.random()*2-1)*PRECIP_BOX.x; }
+    if(pos[j+2] > PRECIP_BOX.zNear) pos[j+2] -= (PRECIP_BOX.zNear - PRECIP_BOX.zFar);
+    if(pos[j] > PRECIP_BOX.x) pos[j] -= PRECIP_BOX.x*2;
+    if(pos[j] < -PRECIP_BOX.x) pos[j] += PRECIP_BOX.x*2;
+  }
+  sys.pts.geometry.attributes.position.needsUpdate = true;
+}
+
+function envSummaryText(){
+  return TIME_ICON[ENV.time] + ' ' + TIME_LABEL[ENV.time] + '・' + WEATHER_LABEL[ENV.weather];
+}
+function syncEnvUI(){
+  var tChips = document.querySelectorAll('[data-env-time]');
+  for(var i = 0; i < tChips.length; i++)
+    tChips[i].setAttribute('aria-pressed', String(tChips[i].getAttribute('data-env-time') === ENV.time));
+  var wChips = document.querySelectorAll('[data-env-weather]');
+  for(var j = 0; j < wChips.length; j++)
+    wChips[j].setAttribute('aria-pressed', String(wChips[j].getAttribute('data-env-weather') === ENV.weather));
+  var btn = document.getElementById('envBtn');
+  if(btn) btn.textContent = envSummaryText();
+  var head = document.getElementById('envHeadline');
+  if(head) head.textContent = ENV.weather === 'rain' ? '雨の街を、ただ走る。'
+    : ENV.weather === 'snow' ? '雪の街を、ただ走る。'
+    : TIME_PRESETS[ENV.time].headline;
+  var ribbon = document.getElementById('ribbon');
+  if(ribbon) ribbon.innerHTML = 'AOYAMA — OMOTESANDO　<b>BOUTIQUE ' + TIME_PRESETS[ENV.time].ribbon +
+    (ENV.weather === 'rain' ? ' / RAIN' : ENV.weather === 'snow' ? ' / SNOW' : '') + ' LOOP</b>';
+}
+function persistEnv(){
+  try{ if(window.localStorage) window.localStorage.setItem(ENV_KEY, JSON.stringify(ENV)); }catch(e){}
+}
+function applyEnv(){
+  var p = TIME_PRESETS[ENV.time];
+  var rain = ENV.weather === 'rain', snow = ENV.weather === 'snow';
+  /* weather pulls the fog in and dims / brightens the light */
+  var fogF = p.fogF * (rain ? 0.5 : snow ? 0.62 : 1);
+  scene.fog.color.setHex(rain ? 0x6d7684 : snow ? 0xc3ccd8 : p.fog);
+  if(ENV.time === 'night' && rain) scene.fog.color.setHex(0x1a2233);
+  if(ENV.time === 'night' && snow) scene.fog.color.setHex(0x2a3448);
+  scene.fog.near = Math.max(6, Q.fogNear * fogF);
+  scene.fog.far = Math.max(40, Q.fogFar * fogF);
+  scene.background.setHex(p.bg);
+  sky.material.map = skyTextureFor(ENV.time);
+  sky.material.color.setHex(rain ? 0x8b94a6 : snow ? 0xd6dce6 : 0xffffff);
+  sky.material.needsUpdate = true;
+  /* sun / moonlight */
+  curSunPos = p.sunPos;
+  sun.color.setHex(p.sunCol);
+  sun.intensity = p.sunInt * (rain ? 0.42 : snow ? 0.6 : 1);
+  sun.position.set(S.x + p.sunPos[0], p.sunPos[1], p.sunPos[2]);
+  sun.target.position.set(S.x, 0, -20);
+  hemi.color.setHex(p.hemiSky); hemi.groundColor.setHex(p.hemiGround);
+  hemi.intensity = p.hemiInt * (rain ? 0.78 : snow ? 1.06 : 1);
+  fill.color.setHex(p.fillCol);
+  fill.intensity = p.fillInt * (rain ? 0.7 : 1);
+  renderer.toneMappingExposure = Q.exposure + p.exposure + (rain ? -0.05 : snow ? 0.02 : 0);
+  /* sun disc / moon / stars (cloud hides them) */
+  sunSprite.position.set(p.sunSpritePos[0], p.sunSpritePos[1], p.sunSpritePos[2]);
+  sunSprite.scale.set(p.sunSpriteScale, p.sunSpriteScale, 1);
+  sunSprite.material.color.setHex(p.sunSpriteCol);
+  sunSprite.material.opacity = rain || snow ? 0 : p.sunSpriteOp;
+  moonSprite.scale.set(p.moonScale, p.moonScale, 1);
+  moonSprite.material.opacity = rain || snow ? 0 : p.moonOp;
+  if(starPoints) starPoints.material.opacity = rain || snow ? 0 : p.stars;
+  /* lamps, signs, shopfronts, lit windows: off by day, on at dusk,
+     and on again under rain/snow gloom even in daytime */
+  var lamp = Math.max(p.lamp, rain ? 0.95 : snow ? 0.7 : 0);
+  lampGlowMat.color.setHex(lamp > 0.05 ? 0xffd9a0 : 0x9aa0aa);
+  lightPoolMat.opacity = 0.13 * lamp;
+  headLamp.intensity = Math.max(p.headLamp, rain ? 0.45 : snow ? 0.35 : 0);
+  curShopLevel = Math.max(p.shop, rain ? 0.42 : snow ? 0.34 : 0);
+  var facadeEm = Math.max(p.facadeEm, rain ? 0.5 : snow ? 0.4 : 0);
+  facadeMats.forEach(function(m){ m.color.setHex(p.facadeCol); m.emissiveIntensity = facadeEm; });
+  skylineMats.forEach(function(m){ m.emissiveIntensity = Math.max(p.skylineEm, rain ? 0.28 : 0); });
+  signMats.forEach(function(m){ m.emissiveIntensity = Math.max(p.signEm, rain ? 0.8 : snow ? 0.65 : 0); });
+  vmVariants.forEach(function(v){ v.frontMat.emissiveIntensity = 0.22 + lamp*0.42; });
+  vmGlowMat.opacity = 0.03 + lamp*0.09;
+  curbGlowMat.color.setHex(lamp > 0.05 ? 0x57d7ff : 0x39525c);
+  headMat.color.setHex(lamp > 0.05 ? 0xfff2c4 : 0xd8d8ce);
+  tailMat.color.setHex(lamp > 0.05 ? 0xff3b30 : 0x9c4a44);
+  roofMat.color.setHex(snow ? 0xdfe6ef : p.roof);
+  leafMat.color.setHex(snow ? 0x6d8272 : p.leaf);
+  /* road surface: mirror-wet in rain, snow-dusted in snow */
+  roadMat.roughness = rain ? 0.12 : snow ? 0.6 : 0.36;
+  roadMat.metalness = rain ? 0.5 : snow ? 0.04 : 0.28;
+  roadMat.color.setHex(snow ? 0xb9c2d2 : 0xffffff);
+  walkMat.roughness = rain ? 0.32 : snow ? 0.85 : 0.85;
+  walkMat.color.setHex(snow ? 0xdde4ee : 0xffffff);
+  crossMat.roughness = rain ? 0.18 : 0.5;
+  crossMat.metalness = rain ? 0.45 : 0.3;
+  crossMat.color.setHex(snow ? 0xb9c2d2 : 0xffffff);
+  puddleMat.opacity = rain ? 0.96 : 0.6;
+  puddleMat.roughness = rain ? 0.03 : 0.06;
+  /* settled snow + puddles + storefronts across the whole city */
+  scene.traverse(function(obj){
+    if(obj.userData && obj.userData.snow) obj.visible = snow;
+    if(obj.userData && obj.userData.puddle) obj.visible = !snow;
+    if(obj.userData && obj.userData.isShop && obj.material) obj.material.emissiveIntensity = curShopLevel;
+    if(obj.material && obj.material.isMeshStandardMaterial)
+      obj.material.envMapIntensity = Q.envInt * p.envF * (rain ? 1.2 : snow ? 0.75 : 1);
+  });
+  /* precipitation clouds */
+  rainSys.active = precipCount('rain');
+  snowSys.active = precipCount('snow');
+  rainSys.pts.geometry.setDrawRange(0, rainSys.active);
+  snowSys.pts.geometry.setDrawRange(0, snowSys.active);
+  rainSys.pts.visible = rain;
+  snowSys.pts.visible = snow;
+  if(typeof postBloom !== 'undefined' && postBloom)
+    postBloom.strength = p.bloom + (rain ? 0.1 : 0);
+  syncEnvUI();
+  if(S.vrMenu) drawVRMenu();
+}
+function setEnv(time, weather, announce){
+  if(time && TIME_PRESETS[time]) ENV.time = time;
+  if(weather && WEATHER_ORDER.indexOf(weather) >= 0) ENV.weather = weather;
+  persistEnv();
+  applyEnv();
+  if(announce && typeof toast === 'function')
+    toast(envSummaryText() + ' に切り替えました', 2200);
+}
+function cycleEnvTime(){ setEnv(TIME_ORDER[(TIME_ORDER.indexOf(ENV.time)+1) % TIME_ORDER.length], null, false); }
+function cycleEnvWeather(){ setEnv(null, WEATHER_ORDER[(WEATHER_ORDER.indexOf(ENV.weather)+1) % WEATHER_ORDER.length], false); }
+(function bindEnvChips(){
+  var tChips = document.querySelectorAll('[data-env-time]');
+  for(var i = 0; i < tChips.length; i++) (function(chip){
+    chip.addEventListener('click', function(){ setEnv(chip.getAttribute('data-env-time'), null, S.started); });
+  })(tChips[i]);
+  var wChips = document.querySelectorAll('[data-env-weather]');
+  for(var j = 0; j < wChips.length; j++) (function(chip){
+    chip.addEventListener('click', function(){ setEnv(null, chip.getAttribute('data-env-weather'), S.started); });
+  })(wChips[j]);
+})();
 
 /* ============ apply quality mode ============ */
 var modeQuestBtn = document.getElementById('modeQuest');
@@ -1557,6 +1914,10 @@ function applyMode(mode, skipRebuild){
   skyline.children.forEach(function(bm, i){ bm.visible = (S_mode==='pc') || i % 2 === 0; });
   if(!skipRebuild) buildSegments();
   syncModeButtons();
+  /* time-of-day/weather owns fog distance, exposure, reflection
+     strength and precipitation counts — re-apply after a mode
+     switch (and once at startup, restoring the saved choice) */
+  applyEnv();
 }
 /* ============ PC-only post-processing (bloom + grade) ============
    PC mode prioritises image quality: the scene renders into an HDR
@@ -1666,35 +2027,39 @@ camera.add(homePlane);
    controller's A/B button confirms, the menu button closes it.
    Pointing a controller at an item and pulling the trigger also
    selects that item directly. While it is open the run is paused. */
-var menuCanvas = document.createElement('canvas'); menuCanvas.width = 512; menuCanvas.height = 400;
+var menuCanvas = document.createElement('canvas'); menuCanvas.width = 512; menuCanvas.height = 560;
 var menuCtx = menuCanvas.getContext('2d');
 var menuTex = new THREE.CanvasTexture(menuCanvas);
+var VR_MENU_ROWS = 5, VR_MENU_TOP = 78, VR_MENU_ROW_H = 72;
 function drawVRMenu(){
   var g = menuCtx;
-  g.clearRect(0, 0, 512, 400);
+  g.clearRect(0, 0, 512, 560);
   g.fillStyle = 'rgba(8,12,24,.88)';
   g.beginPath();
-  if(g.roundRect) g.roundRect(6, 6, 500, 388, 26); else g.rect(6, 6, 500, 388);
+  if(g.roundRect) g.roundRect(6, 6, 500, 548, 26); else g.rect(6, 6, 500, 548);
   g.fill();
   g.fillStyle = '#ffb454'; g.font = 'bold 40px sans-serif'; g.textAlign = 'center';
   g.fillText('メニュー', 256, 56);
-  var items = ['⌂ スタートに戻る', '■ 終了して記録', '▶ つづける'];
-  for(var i = 0; i < 3; i++){
-    var y = 78 + i*80;
+  var items = ['⌂ スタートに戻る', '■ 終了して記録',
+    TIME_ICON[ENV.time] + ' 時間帯：' + TIME_LABEL[ENV.time] + '（次へ）',
+    WEATHER_ICON[ENV.weather] + ' 天気：' + WEATHER_LABEL[ENV.weather] + '（次へ）',
+    '▶ つづける'];
+  for(var i = 0; i < VR_MENU_ROWS; i++){
+    var y = VR_MENU_TOP + i*VR_MENU_ROW_H;
     var sel = (S.vrMenuSel === i);
     g.fillStyle = sel ? '#ffb454' : 'rgba(255,255,255,.13)';
     g.beginPath();
-    if(g.roundRect) g.roundRect(36, y, 440, 64, 18); else g.rect(36, y, 440, 64);
+    if(g.roundRect) g.roundRect(36, y, 440, 58, 18); else g.rect(36, y, 440, 58);
     g.fill();
     g.fillStyle = sel ? '#231603' : '#e8edf8';
-    g.font = 'bold 34px sans-serif';
-    g.fillText((sel ? '▸ ' : '') + items[i], 256, y + 45);
+    g.font = 'bold 32px sans-serif';
+    g.fillText((sel ? '▸ ' : '') + items[i], 256, y + 41);
   }
   g.fillStyle = '#9fb0d0'; g.font = '23px sans-serif';
-  g.fillText('レーザーを当てる／スティックで選択 ／ トリガー・Aで決定', 256, 366);
+  g.fillText('レーザーを当てる／スティックで選択 ／ トリガー・Aで決定', 256, 530);
   menuTex.needsUpdate = true;
 }
-var menuPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.60, 0.469),
+var menuPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.60, 0.656),
   new THREE.MeshBasicMaterial({map:menuTex, transparent:true, depthTest:false}));
 menuPlane.position.set(0, -0.20, -1.05);
 menuPlane.renderOrder = 1000;
@@ -1716,9 +2081,15 @@ function closeVRMenu(){
 }
 function confirmVRMenu(){
   var sel = S.vrMenuSel;
+  for(var pi = 0; pi < 2; pi++) pulseController(xrCtrl[pi], 0.7, 50);
+  /* time-of-day / weather rows cycle in place and keep the menu
+     open, so the runner can flip through combinations and watch
+     the street re-light before resuming */
+  if(sel === 2){ cycleEnvTime(); drawVRMenu(); return; }
+  if(sel === 3){ cycleEnvWeather(); drawVRMenu(); return; }
   S.vrMenu = false; menuPlane.visible = false;
   xrHover.item = -1;
-  for(var pi = 0; pi < 2; pi++){ pulseController(xrCtrl[pi], 0.7, 50); setRayHover(pi, false); }
+  for(var pj = 0; pj < 2; pj++) setRayHover(pj, false);
   if(sel === 0){
     backToStart();
   } else if(sel === 1){
@@ -2017,6 +2388,7 @@ function closeSettings(){
 }
 document.getElementById('openSettingsBtn').addEventListener('click', openSettings);
 document.getElementById('settingsBtn').addEventListener('click', function(e){ e.stopPropagation(); openSettings(); });
+document.getElementById('envBtn').addEventListener('click', function(e){ e.stopPropagation(); openSettings(); });
 document.getElementById('settingsClose').addEventListener('click', closeSettings);
 settingsPanel.addEventListener('click', function(e){ if(e.target===settingsPanel) closeSettings(); });
 refreshHeightUI();
@@ -2197,7 +2569,12 @@ function pulseController(ctrl, strength, ms){
 }
 /* menu item under a point on the menu plane (plane-local y):
    bands match the rows drawn in drawVRMenu */
-function menuItemFromLocalY(y){ return y > 0.058 ? 0 : (y < -0.036 ? 2 : 1); }
+function menuItemFromLocalY(y){
+  /* plane-local y (+0.328 top .. -0.328 bottom) -> canvas row */
+  var cy = (0.5 - y / 0.656) * 560;
+  var idx = Math.floor((cy - VR_MENU_TOP) / VR_MENU_ROW_H);
+  return Math.max(0, Math.min(VR_MENU_ROWS - 1, idx));
+}
 /* pointing a controller at the VR home button and pulling the trigger
    (selectstart) goes back to the start screen; while the VR menu is
    open, a trigger pull confirms the highlighted item (or the item
@@ -2217,7 +2594,7 @@ function onXRSelectStart(e){
     var mh = xrRay.intersectObject(menuPlane, false);
     if(mh.length > 0){
       var lp = menuPlane.worldToLocal(mh[0].point.clone());
-      S.vrMenuSel = menuItemFromLocalY(lp.y);   /* top = スタートに戻る, middle = 終了して記録, bottom = つづける */
+      S.vrMenuSel = menuItemFromLocalY(lp.y);   /* rows: スタートに戻る / 終了して記録 / 時間帯 / 天気 / つづける */
       drawVRMenu();
     }
     pulseController(ctrl, 0.85, 60);
@@ -2315,7 +2692,7 @@ function pollVRMenuButtons(){
   if(S.vrMenu){
     if(Math.abs(navY) < 0.3) vrNavLock = false;
     if(!vrNavLock && navY < -0.6){ S.vrMenuSel = Math.max(0, S.vrMenuSel - 1); vrNavLock = true; drawVRMenu(); }
-    else if(!vrNavLock && navY > 0.6){ S.vrMenuSel = Math.min(2, S.vrMenuSel + 1); vrNavLock = true; drawVRMenu(); }
+    else if(!vrNavLock && navY > 0.6){ S.vrMenuSel = Math.min(VR_MENU_ROWS - 1, S.vrMenuSel + 1); vrNavLock = true; drawVRMenu(); }
     if(confirmNow && !vrBtnPrev.confirm) confirmVRMenu();
   }
   vrBtnPrev.confirm = confirmNow;
@@ -2763,8 +3140,8 @@ function animate(){
         camera.rotation.y = S.lookYaw - S.xVel * 0.006;
         camera.rotation.x = S.lookPitch - 0.02;
         camera.rotation.z = -S.xVel * 0.0025 + Math.sin(S.bobPhase)*0.0035;
-        /* sun shadow follows */
-        sun.position.set(rig.position.x - 38, 26, -60);
+        /* sun shadow follows (direction depends on the time of day) */
+        sun.position.set(rig.position.x + curSunPos[0], curSunPos[1], curSunPos[2]);
         sun.target.position.set(rig.position.x, 0, -20);
       } else {
         rig.position.x = S.x;
@@ -2849,6 +3226,9 @@ function animate(){
     }
     if(S.inVR){ measureArmSwing(dt); updateBodyOrientation(dt); }
     animateBody(dt);
+    /* rain / snow fall around the runner; the stream-past speed
+       matches how fast the world is moving (idle drift included) */
+    updatePrecip(dt, (S.started && !S.paused) ? S.speed * S.fwdF * dt : (!S.started ? 0.55 * dt : 0), elapsedSec);
     if(postActive()) postComposer.render();
     else renderer.render(scene, camera);
   }catch(err){
