@@ -447,9 +447,9 @@ function fmtPace(speed){ // min:sec per km
 /* ============ quality modes ============ */
 var MODES = {
   quest: { pixelRatio:1.5, shadow:false, shadowSize:512,  fogNear:22, fogFar:125, far:340,
-           segCount:9,  bStepMin:12, bStepMax:17, lights:2, treeProb:.45, cars:5, envInt:0.35, exposure:1.06 },
+           segCount:9,  bStepMin:12, bStepMax:17, lights:2, treeProb:.45, cars:5, envInt:0.5, exposure:1.06 },
   pc:    { pixelRatio:2,   shadow:true,  shadowSize:2048, fogNear:38, fogFar:300, far:900,
-           segCount:13, bStepMin:9,  bStepMax:12.5, lights:3, treeProb:.9, cars:9, envInt:0.75, exposure:1.12 }
+           segCount:13, bStepMin:9,  bStepMax:12.5, lights:3, treeProb:.9, cars:9, envInt:0.85, exposure:1.12 }
 };
 var S_mode = (/Quest|Oculus/i.test(navigator.userAgent||'')) ? 'quest' : 'pc';
 var Q = MODES[S_mode];
@@ -480,6 +480,12 @@ try{
   var rname = dbg ? String(glCtx.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
   SW_RENDERER = /swiftshader|llvmpipe|software/i.test(rname);
 }catch(e){ SW_RENDERER = false; }
+if(SW_RENDERER){
+  /* test-browser only: Quest-sized world, 1x pixels — a software
+     rasterizer at desktop size otherwise takes seconds per frame */
+  Q = Object.assign({}, Q, { segCount:9, cars:5, far:340, fogFar:125, treeProb:.45 });
+  renderer.setPixelRatio(1);
+}
 
 var scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1b2547);
@@ -820,40 +826,148 @@ var starPoints = null;
   scene.add(starPoints);
 })();
 
-/* ============ textures ============ */
-function buildingTexture(base, litRatio, tint){
-  var c=document.createElement('canvas'); c.width=128; c.height=256;
+/* ============ textures ============
+   Facades are composited at load time from real CC0 wall
+   photographs (Poly Haven: plaster / beige render / dark facade
+   tile / brick / weathered concrete panels — see the photo
+   texture block below) with procedurally drawn windows on top.
+   The emissive map is a SEPARATE canvas holding only the lit
+   windows, so at dusk the windows glow but the wall itself does
+   not (the old single-texture version made whole facades shine).
+   Until a photograph arrives — or if it never does — the same
+   drawing code runs over a flat base colour, so the street is
+   complete either way. */
+function buildingTexture(def, wallImg){
+  var W=256, H=512;
+  var c=document.createElement('canvas'); c.width=W; c.height=H;
   var g=c.getContext('2d');
-  g.fillStyle=base; g.fillRect(0,0,128,256);
-  /* subtle vertical shading */
-  var gr=g.createLinearGradient(0,0,128,0);
-  gr.addColorStop(0,'rgba(0,0,0,.28)'); gr.addColorStop(0.5,'rgba(255,255,255,.05)'); gr.addColorStop(1,'rgba(0,0,0,.32)');
-  g.fillStyle=gr; g.fillRect(0,0,128,256);
-  var cols=6, rows=16, ww=128/cols, hh=256/rows;
-  for(var y=0;y<rows;y++) for(var x=0;x<cols;x++){
-    var lit = Math.random()<litRatio;
-    if(lit){
-      var warm = Math.random()<0.72;
-      g.fillStyle = warm ? 'rgba(255,'+(186+Math.random()*40|0)+','+(96+Math.random()*50|0)+',.95)'
-                         : 'rgba(168,224,255,.92)';
-    } else {
-      g.fillStyle = 'rgba(16,22,40,.9)';
+  var ec=document.createElement('canvas'); ec.width=W; ec.height=H;
+  var eg=ec.getContext('2d');
+  eg.fillStyle='#000'; eg.fillRect(0,0,W,H);
+  var rnd = seededRand(def.seed);
+  if(wallImg){
+    /* tile the photograph (2 x 4) so its grain stays near real
+       scale on a typical facade, flipping alternate tiles to
+       break the repetition, then dye it toward the variant tint */
+    var tw=W/2, th=H/4;
+    for(var ty=0;ty<4;ty++) for(var tx=0;tx<2;tx++){
+      g.save();
+      g.translate(tx*tw + ((tx+ty)%2 ? tw : 0), ty*th + (ty%2 ? th : 0));
+      g.scale((tx+ty)%2 ? -1 : 1, ty%2 ? -1 : 1);
+      g.drawImage(wallImg, 0, 0, tw, th);
+      g.restore();
     }
-    g.fillRect(x*ww+3, y*hh+4, ww-6, hh-8);
+    g.globalCompositeOperation='multiply';
+    g.fillStyle=def.tint; g.fillRect(0,0,W,H);
+    g.globalCompositeOperation='source-over';
+  } else {
+    g.fillStyle=def.base; g.fillRect(0,0,W,H);
+    for(var n=0;n<2600;n++){
+      g.fillStyle = rnd()<.5 ? 'rgba(255,255,255,.045)' : 'rgba(0,0,0,.09)';
+      g.fillRect(rnd()*W, rnd()*H, 2, 2);
+    }
   }
-  if(tint){ g.fillStyle=tint; g.fillRect(0,0,128,256); }
+  /* gentle vertical falloff: parapet shadow at the top, the
+     street-level grime and splash dirt at the bottom */
+  var vg=g.createLinearGradient(0,0,0,H);
+  vg.addColorStop(0,'rgba(0,0,0,.18)');
+  vg.addColorStop(0.10,'rgba(0,0,0,0)');
+  vg.addColorStop(0.82,'rgba(0,0,0,0)');
+  vg.addColorStop(1,'rgba(12,10,8,.52)');
+  g.fillStyle=vg; g.fillRect(0,0,W,H);
+  var cols=6, rows=16, ww=W/cols, hh=H/rows;
+  for(var y=0;y<rows;y++){
+    /* floor slab shadow line under each storey */
+    g.fillStyle='rgba(0,0,0,.20)'; g.fillRect(0,(y+1)*hh-2,W,2);
+    g.fillStyle='rgba(255,255,255,.06)'; g.fillRect(0,(y+1)*hh,W,1);
+    for(var x=0;x<cols;x++){
+      var wx=x*ww+7, wy=y*hh+6, wwid=ww-14, whei=hh-13;
+      /* recessed frame: dark reveal, lighter sill catching light */
+      g.fillStyle='rgba(10,12,16,.85)'; g.fillRect(wx-2,wy-2,wwid+4,whei+4);
+      g.fillStyle='rgba(255,255,255,.20)'; g.fillRect(wx-2,wy+whei+2,wwid+4,2);
+      var lit = rnd()<def.lit;
+      if(lit){
+        var warm = rnd()<0.74;
+        var lg=g.createLinearGradient(wx,wy,wx,wy+whei);
+        if(warm){
+          lg.addColorStop(0,'rgb(255,'+(214+rnd()*26|0)+','+(140+rnd()*40|0)+')');
+          lg.addColorStop(1,'rgb(244,'+(160+rnd()*30|0)+','+(84+rnd()*30|0)+')');
+        } else {
+          lg.addColorStop(0,'rgb(206,232,255)'); lg.addColorStop(1,'rgb(140,190,232)');
+        }
+        g.fillStyle=lg; g.fillRect(wx,wy,wwid,whei);
+        eg.fillStyle=lg; eg.fillRect(wx,wy,wwid,whei);
+        /* curtain / blind covering part of the glass, and the
+           darker room depth at one side */
+        if(rnd()<0.62){
+          var cw=wwid*(0.3+rnd()*0.45), cx=rnd()<0.5 ? wx : wx+wwid-cw;
+          g.fillStyle=warm ? 'rgba(120,72,40,.38)' : 'rgba(70,90,110,.38)';
+          g.fillRect(cx,wy,cw,whei);
+          eg.fillStyle='rgba(0,0,0,.45)'; eg.fillRect(cx,wy,cw,whei);
+        }
+        if(rnd()<0.4){ /* blind slats across the top */
+          g.fillStyle='rgba(90,60,36,.30)';
+          for(var bs=0;bs<4;bs++) g.fillRect(wx,wy+bs*3,wwid,1.4);
+        }
+      } else {
+        /* dark glass with a faint sky reflection sheen; each pane
+           reflects a little differently, like real curtain wall */
+        var dg=g.createLinearGradient(wx,wy,wx+wwid,wy+whei);
+        var sheen=0.10+rnd()*0.30;
+        dg.addColorStop(0,'rgba(120,150,190,'+sheen+')');
+        dg.addColorStop(0.45,'rgba(28,36,54,.96)');
+        dg.addColorStop(1,'rgba(14,18,30,.97)');
+        g.fillStyle='rgb(20,26,42)'; g.fillRect(wx,wy,wwid,whei);
+        g.fillStyle=dg; g.fillRect(wx,wy,wwid,whei);
+      }
+      /* centre mullion + transom bar */
+      g.fillStyle='rgba(8,10,14,.75)';
+      g.fillRect(wx+wwid/2-1,wy,2,whei);
+      g.fillRect(wx,wy+whei*0.32,wwid,1.6);
+      /* rain streak weeping down from the sill */
+      if(rnd()<0.30){
+        var sx=wx+rnd()*wwid, sl=14+rnd()*46;
+        var sg=g.createLinearGradient(0,wy+whei,0,wy+whei+sl);
+        sg.addColorStop(0,'rgba(20,18,16,.30)'); sg.addColorStop(1,'rgba(20,18,16,0)');
+        g.fillStyle=sg; g.fillRect(sx,wy+whei+3,2.5,sl);
+      }
+      /* occasional outdoor AC unit under the window */
+      if(rnd()<0.16 && y>1){
+        var ax=wx+2, ay=wy+whei+5;
+        g.fillStyle='rgba(0,0,0,.35)'; g.fillRect(ax+1,ay+2,wwid-4,7);
+        g.fillStyle='#b9bcc0'; g.fillRect(ax,ay,wwid-4,7);
+        g.fillStyle='rgba(40,44,50,.55)';
+        for(var av=0;av<5;av++) g.fillRect(ax+2+av*((wwid-8)/5),ay+1,2,5);
+      }
+    }
+  }
+  /* street-level splash dirt speckles */
+  for(var s=0;s<700;s++){
+    var sy2=H-Math.pow(rnd(),1.8)*70;
+    g.fillStyle='rgba(16,14,10,'+(0.10+rnd()*0.25)+')';
+    g.fillRect(rnd()*W, sy2, 1.6, 1.6);
+  }
   var t=new THREE.CanvasTexture(c);
-  t.encoding = THREE.sRGBEncoding;
-  return t;
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy=4;
+  var et=new THREE.CanvasTexture(ec);
+  et.colorSpace = THREE.SRGBColorSpace; et.anisotropy=4;
+  return { map:t, emissive:et };
 }
-var facadeTex = [
-  buildingTexture('#39415e', .46), buildingTexture('#2c3249', .38),
-  buildingTexture('#463d55', .52), buildingTexture('#333a52', .30),
-  buildingTexture('#4f3a4a', .55), buildingTexture('#2e4a48', .48),
-  buildingTexture('#54432e', .42), buildingTexture('#3d3550', .58)
+var FACADE_DEFS = [
+  { wall:'plaster', tint:'#e2e7ef', base:'#4a5266', lit:.42, seed:1101 },
+  { wall:'beige',   tint:'#f0e0c4', base:'#5c5142', lit:.36, seed:2202 },
+  { wall:'tile',    tint:'#e8edf6', base:'#333a52', lit:.50, seed:3303 },
+  { wall:'panels',  tint:'#dde2ea', base:'#454b58', lit:.30, seed:4404 },
+  { wall:'brick',   tint:'#dec2b0', base:'#5a4038', lit:.48, seed:5505 },
+  { wall:'plaster', tint:'#d0ded8', base:'#3d4f4c', lit:.40, seed:6606 },
+  { wall:'beige',   tint:'#e8d2ba', base:'#54443a', lit:.54, seed:7707 },
+  { wall:'tile',    tint:'#d3dbe9', base:'#2c3249', lit:.34, seed:8808 }
 ];
-var facadeMats = facadeTex.map(function(t){
-  return new THREE.MeshStandardMaterial({map:t, color:0x878ea6, emissive:0xffffff, emissiveMap:t, emissiveIntensity:.8, roughness:.78, metalness:.08});
+var facadeMats = FACADE_DEFS.map(function(def){
+  var tx = buildingTexture(def, null);
+  return new THREE.MeshStandardMaterial({map:tx.map, color:0x9aa2b8,
+    emissive:0xffffff, emissiveMap:tx.emissive, emissiveIntensity:.8,
+    roughness:.82, metalness:.04});
 });
 var roofMat = new THREE.MeshStandardMaterial({color:0x1c2133, roughness:.95});
 var signColors = [0xff5d7a, 0x57d7ff, 0xffb454, 0x9dff70, 0xff8b3d, 0xe07bff];
@@ -1049,12 +1163,32 @@ var PAINT_YELLOW = ['#d9a83c', '#b8892e'];
    between segments. Asphalt gets patches, tar seams, cracks,
    polished wheel tracks and oil stains; every painted line goes
    through paintWorn(). */
-function roadTexture(seed){
+function roadTexture(seed, asphaltImg){
   var rnd = seededRand(seed);
-  var c = document.createElement('canvas'); c.width = 512; c.height = 768;
+  /* drawn in 512x768 design space, rasterised at 2x so the real
+     asphalt photograph underneath keeps its aggregate grain */
+  var RS = SW_RENDERER ? 1 : 2;
+  var c = document.createElement('canvas'); c.width = 512*RS; c.height = 768*RS;
   var g = c.getContext('2d');
+  g.scale(RS, RS);
   var W = 512, H = 768, i, px, py;
-  g.fillStyle = '#25262e'; g.fillRect(0, 0, W, H);
+  if(asphaltImg){
+    /* the photograph tiles at its true 3 m scale (5 x 8 across the
+       15 x 24 m segment); alternate tiles flip so the crack pattern
+       does not visibly repeat, then a dark wash brings the pale
+       photo down to city-asphalt value */
+    var tw = W/5, th = H/8;
+    for(var ty=0;ty<8;ty++) for(var tx=0;tx<5;tx++){
+      g.save();
+      g.translate(tx*tw + ((tx+ty)%2 ? tw : 0), ty*th + (ty%2 ? th : 0));
+      g.scale((tx+ty)%2 ? -1 : 1, ty%2 ? -1 : 1);
+      g.drawImage(asphaltImg, 0, 0, tw, th);
+      g.restore();
+    }
+    g.fillStyle = 'rgba(13,15,21,.17)'; g.fillRect(0, 0, W, H);
+  } else {
+    g.fillStyle = '#25262e'; g.fillRect(0, 0, W, H);
+  }
   /* large tonal patches (repairs, age differences) */
   for(i = 0; i < 26; i++){
     px = rnd() * W; py = rnd() * H;
@@ -1142,11 +1276,12 @@ function roadTexture(seed){
   paintWorn(g, 258, 0, 6, H, PAINT_YELLOW, 0.58, seededRand(seed + 22), false);
   var t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-  t.encoding = THREE.sRGBEncoding;
+  t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-var roadTex = roadTexture(20261228);
-var roadTexB = roadTexture(987123);
+var ROAD_SEEDS = [20261228, 987123];
+var roadTex = roadTexture(ROAD_SEEDS[0], null);
+var roadTexB = roadTexture(ROAD_SEEDS[1], null);
 
 /* boutique sidewalk: warm stone tiles (the tactile paving itself is
    laid as separate ground-detail quads — see makeGroundDetails) */
@@ -1179,7 +1314,12 @@ var puddleMat = new THREE.MeshStandardMaterial({color:0x11161f, roughness:.06, m
 var snowMat = new THREE.MeshStandardMaterial({color:0xe9eef6, roughness:.92, metalness:0, transparent:true, opacity:.9});
 var snowCapMat = new THREE.MeshStandardMaterial({color:0xeef2f9, roughness:.95, metalness:0});
 var walkMat = new THREE.MeshStandardMaterial({map:walkTex, roughness:.85});
-var curbMat = new THREE.MeshStandardMaterial({color:0x6b6252, roughness:.9});
+/* the pavement box gets the slab photograph on top only; its
+   18 cm street edge and the curb use plain weathered concrete
+   (photo map assigned by the photo-texture block below) */
+var walkSideMat = new THREE.MeshStandardMaterial({color:0x8d877b, roughness:.94});
+var walkMats = [walkSideMat, walkSideMat, walkMat, walkSideMat, walkSideMat, walkSideMat];
+var curbMat = new THREE.MeshStandardMaterial({color:0x97907f, roughness:.92});
 var awningMats = [0xb8503f, 0x2e6f6a, 0xc9a24d, 0x44557e, 0x7a4a63].map(function(col){
   return new THREE.MeshStandardMaterial({color:col, roughness:.8});
 });
@@ -1194,21 +1334,239 @@ var lampHeadGeo = new THREE.BoxGeometry(0.55,0.1,0.24);
 var lampMat = new THREE.MeshStandardMaterial({color:0x2c2f38, roughness:.6, metalness:.6});
 var lampGlowMat = new THREE.MeshBasicMaterial({color:0xffd9a0});
 var trunkGeo = new THREE.CylinderGeometry(0.09,0.14,1.6,5); trunkGeo.translate(0,0.8,0);
-var leafGeo = new THREE.IcosahedronGeometry(1.25,0);
+/* canopy: a jittered, flat-shaded icosahedron with per-vertex
+   colour variation and a leaf-cluster speckle texture, so the
+   foliage breaks up like real leaves instead of reading as a
+   smooth green ball. The same geometry serves planter bushes. */
+var leafGeo = (function(){
+  var geo = new THREE.IcosahedronGeometry(1.25, 1);
+  var pos = geo.attributes.position;
+  var cols = new Float32Array(pos.count*3);
+  var rnd = seededRand(424242);
+  var seen = {};
+  for(var i=0;i<pos.count;i++){
+    var key = pos.getX(i).toFixed(3)+','+pos.getY(i).toFixed(3)+','+pos.getZ(i).toFixed(3);
+    if(!seen[key]){
+      var s = 0.82 + rnd()*0.36;
+      seen[key] = { s:s, c:0.72 + rnd()*0.5 };
+    }
+    var v = seen[key];
+    pos.setXYZ(i, pos.getX(i)*v.s, pos.getY(i)*v.s*0.92, pos.getZ(i)*v.s);
+    cols[i*3] = v.c*0.92; cols[i*3+1] = v.c; cols[i*3+2] = v.c*0.88;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(cols,3));
+  geo.computeVertexNormals();
+  return geo;
+})();
+function leafTexture(){
+  var c=document.createElement('canvas'); c.width=c.height=256;
+  var g=c.getContext('2d');
+  g.fillStyle='#5d7050'; g.fillRect(0,0,256,256);
+  var rnd=seededRand(777);
+  for(var i=0;i<2600;i++){
+    var l=0.45+rnd()*0.75;
+    g.fillStyle='rgb('+(86*l|0)+','+(116*l|0)+','+(66*l|0)+')';
+    g.save();
+    g.translate(rnd()*256, rnd()*256); g.rotate(rnd()*Math.PI);
+    g.beginPath(); g.ellipse(0,0,3+rnd()*5,1.6+rnd()*2.4,0,0,Math.PI*2); g.fill();
+    g.restore();
+  }
+  var t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(3,2);
+  t.colorSpace=THREE.SRGBColorSpace;
+  return t;
+}
 var trunkMat = new THREE.MeshStandardMaterial({color:0x3a2c20, roughness:1});
-var leafMat = new THREE.MeshStandardMaterial({color:0x274435, roughness:1});
-var carBodyGeo = new THREE.BoxGeometry(1.8,0.55,4.3); carBodyGeo.translate(0,0.52,0);
-var carTopGeo = new THREE.BoxGeometry(1.6,0.5,2.2); carTopGeo.translate(0,1.02,-0.15);
-var carPaints = [0x8c1f2e,0x1f3f6e,0xc8ccd4,0x22242a,0x71531c,0x2e5e4e,0x5b2a6e].map(function(col){
-  return new THREE.MeshStandardMaterial({color:col, roughness:.27, metalness:.55});
+var leafMat = new THREE.MeshStandardMaterial({map:leafTexture(), color:0x51755a,
+  roughness:1, flatShading:true, vertexColors:true});
+/* cars: rounded body shell + glasshouse (RoundedBoxGeometry from
+   the bundled three addons), clearcoat paint in the colours a
+   Japanese street actually wears — mostly white, black, silver —
+   and one merged vertex-coloured trim mesh (tyres, hubcaps,
+   grille, mirrors, bumpers) so a car is five draw calls. */
+function roundedBox(w,h,d,r){
+  if(THREE.RoundedBoxGeometry) return new THREE.RoundedBoxGeometry(w,h,d,3,r);
+  return new THREE.BoxGeometry(w,h,d);
+}
+var carBodyGeo = roundedBox(1.8,0.58,4.35,0.13); carBodyGeo.translate(0,0.54,0);
+var carTopGeo = roundedBox(1.62,0.54,2.25,0.18); carTopGeo.translate(0,1.04,-0.12);
+var carPaints = [0xe8eaec,0x14161a,0xb9bec6,0x2a2e36,0x7d1f26,0x1e3a5f,0x5d646e,0xe8eaec].map(function(col){
+  /* clearcoat paint on real GPUs; plain standard material on
+     software rasterizers, where the physical shader is costly */
+  if(SW_RENDERER) return new THREE.MeshStandardMaterial({color:col, roughness:.3, metalness:.4});
+  return new THREE.MeshPhysicalMaterial({color:col, roughness:.34, metalness:.12,
+    clearcoat:.7, clearcoatRoughness:.22});
 });
-var carGlassMat = new THREE.MeshStandardMaterial({color:0x101722, roughness:.08, metalness:.6});
+var carGlassMat = SW_RENDERER
+  ? new THREE.MeshStandardMaterial({color:0x131c28, roughness:.08, metalness:.5})
+  : new THREE.MeshPhysicalMaterial({color:0x131c28, roughness:.06,
+      metalness:.1, clearcoat:1, clearcoatRoughness:.06});
 var headMat = new THREE.MeshBasicMaterial({color:0xfff2c4});
 var tailMat = new THREE.MeshBasicMaterial({color:0xff3b30});
-var wheelGeo = new THREE.CylinderGeometry(0.34,0.34,0.22,10); wheelGeo.rotateZ(Math.PI/2);
-var wheelMat = new THREE.MeshStandardMaterial({color:0x0c0c0e, roughness:.9});
+function coloredGeo(geo, hex){
+  var col = new THREE.Color(hex);
+  var n = geo.attributes.position.count;
+  var arr = new Float32Array(n*3);
+  for(var i=0;i<n;i++){ arr[i*3]=col.r; arr[i*3+1]=col.g; arr[i*3+2]=col.b; }
+  geo.setAttribute('color', new THREE.BufferAttribute(arr,3));
+  if(geo.attributes.uv) geo.deleteAttribute('uv');
+  return geo;
+}
+var carTrimGeo = (function(){
+  var parts = [];
+  [[-0.82,-1.45],[0.82,-1.45],[-0.82,1.45],[0.82,1.45]].forEach(function(p){
+    var tyre = new THREE.CylinderGeometry(0.34,0.34,0.23,18);
+    tyre.rotateZ(Math.PI/2); tyre.translate(p[0],0.34,p[1]);
+    parts.push(coloredGeo(tyre, 0x0b0b0d));
+    var hub = new THREE.CylinderGeometry(0.185,0.185,0.24,12);
+    hub.rotateZ(Math.PI/2); hub.translate(p[0],0.34,p[1]);
+    parts.push(coloredGeo(hub, 0x9aa0a8));
+    var cap = new THREE.CylinderGeometry(0.07,0.07,0.25,8);
+    cap.rotateZ(Math.PI/2); cap.translate(p[0],0.34,p[1]);
+    parts.push(coloredGeo(cap, 0x565c64));
+  });
+  var grille = new THREE.BoxGeometry(1.15,0.16,0.06); grille.translate(0,0.44,-2.17);
+  parts.push(coloredGeo(grille, 0x101216));
+  var bumperF = new THREE.BoxGeometry(1.78,0.2,0.1); bumperF.translate(0,0.3,-2.16);
+  parts.push(coloredGeo(bumperF, 0x1a1d22));
+  var bumperR = new THREE.BoxGeometry(1.78,0.2,0.1); bumperR.translate(0,0.3,2.16);
+  parts.push(coloredGeo(bumperR, 0x1a1d22));
+  [-1,1].forEach(function(s){
+    var mir = new THREE.BoxGeometry(0.09,0.13,0.2); mir.translate(s*0.93,1.02,-0.95);
+    parts.push(coloredGeo(mir, 0x14161a));
+  });
+  if(THREE.BufferGeometryUtils && THREE.BufferGeometryUtils.mergeGeometries)
+    return THREE.BufferGeometryUtils.mergeGeometries(parts);
+  return parts[0];
+})();
+var carTrimMat = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.62, metalness:.35});
+/* soft contact shadow that grounds each car on the asphalt */
+var blobShadowTex = (function(){
+  var c=document.createElement('canvas'); c.width=c.height=128;
+  var g=c.getContext('2d');
+  var gr=g.createRadialGradient(64,64,6,64,64,62);
+  gr.addColorStop(0,'rgba(0,0,0,.55)'); gr.addColorStop(0.7,'rgba(0,0,0,.34)');
+  gr.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=gr; g.fillRect(0,0,128,128);
+  return new THREE.CanvasTexture(c);
+})();
+var blobShadowMat = new THREE.MeshBasicMaterial({map:blobShadowTex, transparent:true,
+  depthWrite:false});
+/* baked-style ambient occlusion strips: a soft dark gradient
+   where the pavement meets the facades and where the asphalt
+   meets the curb — the contact darkening that stops buildings
+   and kerbs looking pasted onto the ground. All four strips of a
+   segment are one merged geometry, shared by every segment, and
+   they sit below the settled-snow layers so snow covers them. */
+var aoStripGeo = (function(){
+  var c=document.createElement('canvas'); c.width=64; c.height=8;
+  var g=c.getContext('2d');
+  var gr=g.createLinearGradient(0,0,64,0);
+  gr.addColorStop(0,'rgba(0,0,0,.5)');
+  gr.addColorStop(0.55,'rgba(0,0,0,.22)');
+  gr.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=gr; g.fillRect(0,0,64,8);
+  var tex=new THREE.CanvasTexture(c);
+  var mat=new THREE.MeshBasicMaterial({map:tex, transparent:true,
+    depthWrite:false, side:THREE.DoubleSide});
+  var pos=[], uv=[], idx=[], base=0;
+  function strip(xDark, xFade, y){
+    pos.push(xDark,y,-12, xFade,y,-12, xDark,y,12, xFade,y,12);
+    uv.push(0,0, 1,0, 0,1, 1,1);
+    idx.push(base,base+1,base+2, base+1,base+3,base+2);
+    base+=4;
+  }
+  var wallX = ROAD_W/2 + WALK_W;      /* facade line */
+  strip( wallX,  wallX-1.5, 0.186);   /* right pavement against shops */
+  strip(-wallX, -wallX+1.5, 0.186);   /* left pavement */
+  strip( ROAD_W/2,  ROAD_W/2-1.15, 0.012);  /* asphalt against right curb */
+  strip(-ROAD_W/2, -ROAD_W/2+1.15, 0.012);  /* asphalt against left curb */
+  var geo=new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv,2));
+  geo.setIndex(idx);
+  return { geo:geo, mat:mat };
+})();
 var lightPoolGeo = new THREE.CircleGeometry(3.1, 18); lightPoolGeo.rotateX(-Math.PI/2);
 var lightPoolMat = new THREE.MeshBasicMaterial({color:0xffbe78, transparent:true, opacity:.13, depthWrite:false});
+
+/* ============ real photograph PBR textures (CC0) ============
+   The procedural canvas surfaces hit a realism ceiling, so the
+   big surfaces now carry real scanned/photographed material:
+   asphalt and concrete paving slabs with matching normal and
+   roughness maps, and photographed wall finishes composited into
+   the facades. Source: Poly Haven (CC0, no attribution required)
+   — asphalt_02, concrete_pavement_02, plastered_wall,
+   beige_wall_001, concrete_tile_facade, brick_wall_006,
+   concrete_panels — recompressed to ~770 KB total under
+   assets/tex/. Everything loads asynchronously and swaps in when
+   ready; if a file is missing the procedural surface simply
+   stays, so the street never waits on the network. */
+(function loadPhotoTextures(){
+  var loader = new THREE.TextureLoader();
+  function photoTex(file, srgb, rx, ry, onLoad){
+    loader.load('assets/tex/' + file, function(t){
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      if(rx) t.repeat.set(rx, ry);
+      if(srgb) t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = SW_RENDERER ? 1 : 4;
+      if(onLoad) onLoad(t);
+    }, undefined, function(){ /* keep the procedural surface */ });
+  }
+  function photoImg(file, onLoad){
+    var img = new Image();
+    img.onload = function(){ onLoad(img); };
+    img.src = 'assets/tex/' + file;
+  }
+  /* road: redraw both segment variants over the asphalt photo,
+     then give the material its normal + roughness maps (the
+     photograph tiles at 3 m, hence the 5 x 8 repeat) */
+  photoImg('asphalt_diff.jpg', function(img){
+    var a = roadTexture(ROAD_SEEDS[0], img);
+    var b = roadTexture(ROAD_SEEDS[1], img);
+    a.anisotropy = roadTex.anisotropy; b.anisotropy = roadTexB.anisotropy;
+    roadMat.map = a; roadMatB.map = b;
+    roadTex = a; roadTexB = b;
+    roadMat.needsUpdate = true; roadMatB.needsUpdate = true;
+  });
+  if(!SW_RENDERER) photoTex('asphalt_nor.jpg', false, 5, 8, function(t){
+    roadMats.forEach(function(m){ m.normalMap = t; m.normalScale.set(0.55,0.55); m.needsUpdate = true; });
+  });
+  if(!SW_RENDERER) photoTex('asphalt_rough.jpg', false, 5, 8, function(t){
+    roadMats.forEach(function(m){ m.roughnessMap = t; m.needsUpdate = true; });
+  });
+  /* sidewalk: paving slabs at true scale (1.8 m tile, 45 cm
+     slabs); repeat chosen so the pattern is seamless along the
+     24 m segment */
+  photoTex('pave_diff.jpg', true, 2.5, 13, function(t){
+    walkMat.map = t; walkMat.needsUpdate = true;
+  });
+  if(!SW_RENDERER) photoTex('pave_nor.jpg', false, 2.5, 13, function(t){
+    walkMat.normalMap = t; walkMat.normalScale.set(0.8,0.8); walkMat.needsUpdate = true;
+  });
+  if(!SW_RENDERER) photoTex('pave_rough.jpg', false, 2.5, 13, function(t){
+    walkMat.roughnessMap = t; walkMat.needsUpdate = true;
+  });
+  /* curb + pavement edge: weathered plaster/concrete photograph */
+  photoTex('wall_plaster.jpg', true, 0.2, 12, function(t){
+    curbMat.map = t; curbMat.needsUpdate = true;
+    var side = t.clone();
+    side.repeat.set(12, 0.15); side.needsUpdate = true;
+    walkSideMat.map = side; walkSideMat.needsUpdate = true;
+  });
+  /* facades: recomposite each variant over its wall photograph */
+  ['plaster','beige','tile','brick','panels'].forEach(function(name){
+    photoImg('wall_' + name + '.jpg', function(img){
+      FACADE_DEFS.forEach(function(def, i){
+        if(def.wall !== name) return;
+        var tx = buildingTexture(def, img);
+        facadeMats[i].map = tx.map;
+        facadeMats[i].emissiveMap = tx.emissive;
+        facadeMats[i].needsUpdate = true;
+      });
+    });
+  });
+})();
 
 /* Crosswalk / stop-line markings and the traffic signals live in
    their own section after the utility poles (they share the
@@ -1672,11 +2030,12 @@ function makeCar(laneX, speedMul, dir){
   carSnow.position.set(0, 1.30, -0.15);
   carSnow.userData.snow = true; carSnow.visible = (ENV.weather === 'snow');
   grp.add(carSnow);
-  var hl = new THREE.Mesh(new THREE.BoxGeometry(1.5,0.14,0.06), headMat); hl.position.set(0,0.58,-2.16); grp.add(hl);
-  var tl = new THREE.Mesh(new THREE.BoxGeometry(1.5,0.12,0.06), tailMat); tl.position.set(0,0.62, 2.16); grp.add(tl);
-  [[-0.82,-1.45],[0.82,-1.45],[-0.82,1.45],[0.82,1.45]].forEach(function(p){
-    var w = new THREE.Mesh(wheelGeo, wheelMat); w.position.set(p[0],0.34,p[1]); grp.add(w);
-  });
+  var trim = new THREE.Mesh(carTrimGeo, carTrimMat); grp.add(trim);
+  var hl = new THREE.Mesh(new THREE.BoxGeometry(1.42,0.13,0.06), headMat); hl.position.set(0,0.62,-2.17); grp.add(hl);
+  var tl = new THREE.Mesh(new THREE.BoxGeometry(1.42,0.11,0.06), tailMat); tl.position.set(0,0.66, 2.17); grp.add(tl);
+  var blob = new THREE.Mesh(new THREE.PlaneGeometry(2.5,5.2), blobShadowMat);
+  blob.rotation.x = -Math.PI/2; blob.position.y = 0.02; blob.renderOrder = 1;
+  grp.add(blob);
   grp.position.set(laneX, 0, 0);
   if(dir>0) grp.rotation.y = Math.PI;
   grp.userData = {speed: rand(6,10)*speedMul, dir:dir};
@@ -2865,7 +3224,7 @@ function makeSegment(z, idx){
   /* sidewalks — wide enough to run on, with a slim light line at the curb
      so the boundary between roadway and pavement reads at a glance */
   [-1,1].forEach(function(side){
-    var walk = new THREE.Mesh(new THREE.BoxGeometry(WALK_W, 0.18, SEG), walkMat);
+    var walk = new THREE.Mesh(new THREE.BoxGeometry(WALK_W, 0.18, SEG), walkMats);
     walk.position.set(side*(ROAD_W/2 + WALK_W/2), 0.09, 0); walk.receiveShadow=true; grp.add(walk);
     /* snow settled on the pavement, a touch thicker than on the road */
     var snowWalk = new THREE.Mesh(new THREE.BoxGeometry(WALK_W, 0.05, SEG), snowCapMat);
@@ -2899,6 +3258,10 @@ function makeSegment(z, idx){
       grp.add(makeVendingMachine(side, vmPlan[side], idx*2+(side>0?1:0)));
     }
   });
+  /* contact AO where pavement meets facades / asphalt meets curb */
+  var ao = new THREE.Mesh(aoStripGeo.geo, aoStripGeo.mat);
+  ao.renderOrder = 1;
+  grp.add(ao);
   /* crossing every third segment (~72 m blocks): worn zebra
      stripes + stop lines (one merged mesh) and the traffic
      signals on both diagonal corners (two merged meshes) */
@@ -3237,10 +3600,10 @@ var TIME_PRESETS = {
     fillCol:0x9db8dd, fillInt:0.30,
     sunSpritePos:[150,52,-320], sunSpriteScale:115, sunSpriteOp:0.9, sunSpriteCol:0xffe9c4,
     moonOp:0.18, moonScale:20, stars:0,
-    lamp:0.12, facadeCol:0xaeb8cc, facadeEm:0.16, skylineEm:0.10, signEm:0.35, shop:0.16,
+    lamp:0.12, facadeCol:0xe8edf6, facadeEm:0.16, skylineEm:0.10, signEm:0.35, shop:0.16,
     cloudCol:0xf3e4d2, cloudOp:0.80, skylineCol:0x93a9c6, winOp:0.10,
     headLamp:0.10, exposure:0.03, envF:0.7, bloom:0.30,
-    roof:0x3a4152, leaf:0x3d6b4a, headline:'朝の街を、ただ走る。', ribbon:'MORNING'
+    roof:0x3a4152, leaf:0x86b28e, headline:'朝の街を、ただ走る。', ribbon:'MORNING'
   },
   day: {
     sky:['#2b78c8','#57a3e6','#8fc3f0','#c2e0f6','#e0effa','#f0f7fc'],
@@ -3250,36 +3613,36 @@ var TIME_PRESETS = {
     fillCol:0xbcd4f2, fillInt:0.45,
     sunSpritePos:[90,190,-300], sunSpriteScale:95, sunSpriteOp:0.95, sunSpriteCol:0xffffff,
     moonOp:0, moonScale:20, stars:0,
-    lamp:0, facadeCol:0xc3cad8, facadeEm:0.06, skylineEm:0.04, signEm:0.18, shop:0.08,
+    lamp:0, facadeCol:0xf4f6fa, facadeEm:0.06, skylineEm:0.04, signEm:0.18, shop:0.08,
     cloudCol:0xffffff, cloudOp:0.88, skylineCol:0x7d9abe, winOp:0.04,
     headLamp:0, exposure:0.04, envF:0.55, bloom:0.16,
-    roof:0x565e70, leaf:0x478257, headline:'昼の街を、ただ走る。', ribbon:'DAYTIME'
+    roof:0x565e70, leaf:0x93bd9a, headline:'昼の街を、ただ走る。', ribbon:'DAYTIME'
   },
   evening: {
     sky:['#0d1533','#26336b','#5a4a86','#c65f3d','#ff9a4d','#ffc37a'],
     fog:0x4a4460, fogF:1.0, bg:0x1b2547,
-    hemiSky:0x7286bd, hemiGround:0x2a2118, hemiInt:0.50,
+    hemiSky:0x8296c8, hemiGround:0x3a2f22, hemiInt:0.88,
     sunCol:0xffa04d, sunInt:1.15, sunPos:[-38,26,-60],
-    fillCol:0x5f74b8, fillInt:0.35,
+    fillCol:0x7288c4, fillInt:0.52,
     sunSpritePos:[-120,34,-330], sunSpriteScale:150, sunSpriteOp:1, sunSpriteCol:0xffffff,
     moonOp:0.55, moonScale:26, stars:0.8,
-    lamp:1, facadeCol:0x878ea6, facadeEm:0.80, skylineEm:0.35, signEm:1.15, shop:0.50,
-    cloudCol:0xe8a37e, cloudOp:0.90, skylineCol:0x4b4066, winOp:0.38,
-    headLamp:0.55, exposure:0, envF:1, bloom:0.50,
-    roof:0x1c2133, leaf:0x274435, headline:'夕方の街を、ただ走る。', ribbon:'EVENING'
+    lamp:1, facadeCol:0xdde2ee, facadeEm:0.80, skylineEm:0.35, signEm:1.15, shop:0.50,
+    cloudCol:0xe8a37e, cloudOp:0.90, skylineCol:0x3a3350, winOp:0.38,
+    headLamp:0.55, exposure:0.07, envF:1, bloom:0.50,
+    roof:0x1c2133, leaf:0x557a5e, headline:'夕方の街を、ただ走る。', ribbon:'EVENING'
   },
   night: {
     sky:['#02040e','#060d22','#0d1836','#16264c','#22325c','#2e3d68'],
     fog:0x0c1426, fogF:0.82, bg:0x060b1a,
-    hemiSky:0x33477a, hemiGround:0x141210, hemiInt:0.44,
+    hemiSky:0x3d548c, hemiGround:0x1a1714, hemiInt:0.54,
     sunCol:0x8fb0e8, sunInt:0.38, sunPos:[42,72,-52],
     fillCol:0x2c3f6e, fillInt:0.22,
     sunSpritePos:[-120,-80,-330], sunSpriteScale:150, sunSpriteOp:0, sunSpriteCol:0xffffff,
     moonOp:1, moonScale:36, stars:1,
-    lamp:1.3, facadeCol:0x5d6784, facadeEm:0.58, skylineEm:0.40, signEm:1.55, shop:0.78,
+    lamp:1.3, facadeCol:0xa8b0c4, facadeEm:0.58, skylineEm:0.40, signEm:1.55, shop:0.78,
     cloudCol:0x2e3c5e, cloudOp:0.78, skylineCol:0x151e33, winOp:0.62,
     headLamp:0.85, exposure:-0.02, envF:0.8, bloom:0.65,
-    roof:0x141926, leaf:0x1c3328, headline:'夜の街を、ただ走る。', ribbon:'NIGHT'
+    roof:0x141926, leaf:0x38543f, headline:'夜の街を、ただ走る。', ribbon:'NIGHT'
   }
 };
 var skyTexCache = {};
@@ -3449,7 +3812,7 @@ function applyEnv(){
   headMat.color.setHex(lamp > 0.05 ? 0xfff2c4 : 0xd8d8ce);
   tailMat.color.setHex(lamp > 0.05 ? 0xff3b30 : 0x9c4a44);
   roofMat.color.setHex(snow ? 0xdfe6ef : p.roof);
-  leafMat.color.setHex(snow ? 0x6d8272 : p.leaf);
+  leafMat.color.setHex(snow ? 0xa9bda9 : p.leaf);
   /* road surface: mirror-wet in rain, snow-dusted in snow */
   roadMats.forEach(function(rm){
     rm.roughness = rain ? 0.12 : snow ? 0.6 : 0.36;
@@ -3458,6 +3821,9 @@ function applyEnv(){
   });
   walkMat.roughness = rain ? 0.32 : snow ? 0.85 : 0.85;
   walkMat.color.setHex(snow ? 0xdde4ee : 0xffffff);
+  walkSideMat.roughness = rain ? 0.4 : 0.94;
+  walkSideMat.color.setHex(snow ? 0xc9d2de : 0x8d877b);
+  curbMat.color.setHex(snow ? 0xc9d2de : 0x97907f);
   /* worn paint: glossy-wet in rain like the asphalt, and in snow
      it sits under the settled layer so it ghosts through faintly */
   crossMat.roughness = rain ? 0.16 : snow ? 0.65 : 0.55;
@@ -3527,11 +3893,16 @@ function applyMode(mode, skipRebuild){
   }
   var aniso = 1;
   try{ aniso = (mode === 'pc') ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1; }catch(e){ aniso = 1; }
-  if(roadTex.anisotropy !== aniso){ roadTex.anisotropy = aniso; roadTex.needsUpdate = true; }
-  if(roadTexB.anisotropy !== aniso){ roadTexB.anisotropy = aniso; roadTexB.needsUpdate = true; }
+  /* the ground fills the lower half of the view at a glancing
+     angle, so it keeps 4x anisotropy even on Quest — the cost is
+     a few texture taps on two surfaces, the gain is the asphalt
+     and paving grain staying readable down the street */
+  var groundAniso = SW_RENDERER ? 1 : (mode === 'pc') ? aniso : 4;
+  if(roadTex.anisotropy !== groundAniso){ roadTex.anisotropy = groundAniso; roadTex.needsUpdate = true; }
+  if(roadTexB.anisotropy !== groundAniso){ roadTexB.anisotropy = groundAniso; roadTexB.needsUpdate = true; }
   var markAniso = (mode === 'pc') ? aniso : 4;   /* worn paint stays legible at a glancing angle */
   if(crossTex.anisotropy !== markAniso){ crossTex.anisotropy = markAniso; crossTex.needsUpdate = true; }
-  if(walkTex.anisotropy !== aniso){ walkTex.anisotropy = aniso; walkTex.needsUpdate = true; }
+  if(walkMat.map && walkMat.map.anisotropy !== groundAniso){ walkMat.map.anisotropy = groundAniso; walkMat.map.needsUpdate = true; }
   if(groundTex.anisotropy !== aniso){ groundTex.anisotropy = aniso; groundTex.needsUpdate = true; }
   var shopAniso = (mode === 'pc') ? aniso : 4;   /* sign text stays readable at a glancing angle */
   if(shopTex.anisotropy !== shopAniso){ shopTex.anisotropy = shopAniso; shopTex.needsUpdate = true; }
